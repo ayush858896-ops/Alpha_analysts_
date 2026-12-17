@@ -1,8 +1,8 @@
-name: Morning BTCUSD Telegram Bot
+name: Hourly BTCUSD Telegram Bot
 
 on:
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 jobs:

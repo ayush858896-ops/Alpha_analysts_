@@ -6,7 +6,8 @@ CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 GEMINI_KEY = os.environ["GEMINI_API_KEY"]
 
 def get_klines(symbol="BTCUSDT", interval="4h", limit=30):
-    url = "https://api.binance.com/api/v3/klines"
+    url = "https://data-api.binance.vision/api/v3/klines"
+
     resp = requests.get(url, params={"symbol": symbol, "interval": interval, "limit": limit}, timeout=15)
     resp.raise_for_status()
     return [

@@ -21,7 +21,7 @@ def get_closed_klines(symbol="BTCUSDT", interval="4h", limit=30):
     )
     resp.raise_for_status()
     raw = resp.json()
-    # Exclude the last candle because it is still forming and not yet closed
+    # Drop the live forming candle so only closed candles are analyzed
     closed = raw[:-1] if len(raw) > 1 else raw
     return [
         {
@@ -35,7 +35,7 @@ def get_closed_klines(symbol="BTCUSDT", interval="4h", limit=30):
     ]
 
 
-def compute_key_metrics(d1_data, h4_data, h1_data):
+def compute_metrics(d1_data, h4_data, h1_data):
     prev_d1 = d1_data[-1] if d1_data else {}
     h4_slice = h4_data[-20:] if h4_data else []
     h1_slice = h1_data[-24:] if h1_data else []
@@ -45,16 +45,15 @@ def compute_key_metrics(d1_data, h4_data, h1_data):
     h1_high = max((c["h"] for c in h1_slice), default=None)
     h1_low = min((c["l"] for c in h1_slice), default=None)
 
-    fib_07_from_low = None
-    fib_07_from_high = None
+    fib_07_up = None
+    fib_07_down = None
     if h4_high is not None and h4_low is not None and h4_high > h4_low:
         rng = h4_high - h4_low
-        # 0.7 retracement upward from range low and downward from range high
-        fib_07_from_low = round(h4_low + 0.7 * rng, 2)
-        fib_07_from_high = round(h4_high - 0.7 * rng, 2)
+        fib_07_up = round(h4_low + 0.7 * rng, 2)
+        fib_07_down = round(h4_high - 0.7 * rng, 2)
 
     return {
-        "last_1h_close": h1_slice[-1]["c"] if h1_slice else None,
+        "current_closed_1h_price": h1_slice[-1]["c"] if h1_slice else None,
         "prev_1d_high": prev_d1.get("h"),
         "prev_1d_low": prev_d1.get("l"),
         "prev_1d_close": prev_d1.get("c"),
@@ -62,50 +61,57 @@ def compute_key_metrics(d1_data, h4_data, h1_data):
         "h4_20_low": h4_low,
         "h1_24_high": h1_high,
         "h1_24_low": h1_low,
-        "fib_07_up_from_4h_low": fib_07_from_low,
-        "fib_07_down_from_4h_high": fib_07_from_high,
+        "fib_07_up_from_4h_low": fib_07_up,
+        "fib_07_down_from_4h_high": fib_07_down,
     }
 
 
 def build_prompt(d1_data, h4_data, h1_data):
-    metrics = compute_key_metrics(d1_data, h4_data, h1_data)
+    metrics = compute_metrics(d1_data, h4_data, h1_data)
 
-    return f"""Tu ek sharp BTCUSD price-action aur liquidity analyst hai.
-Neeche sirf closed candles ka data aur Python se nikle exact reference levels diye gaye hain.
-Inhi numbers ke aas-paas crisp, practical analysis likh. Koi extra intro/outro ya lamba paragraph mat likh.
+    return f"""Tu ek sharp, no-nonsense BTCUSD price-action & liquidity trader/analyst hai.
+Neeche sirf closed candles aur Python se nikle exact reference levels diye gaye hain.
+Inhi numbers ke basis pe crisp, practical hourly update likh. Koi lamba essay ya bakwas mat likh.
 
-Calculated Reference Metrics: {metrics}
+Calculated Metrics: {metrics}
 
 1D Candles (last 10 closed): {d1_data[-10:]}
 4H Candles (last 20 closed): {h4_data[-20:]}
 1H Candles (last 24 closed): {h1_data[-24:]}
 
-Har section ke beech ek khali line rakh taaki Telegram par clean spacing dikhe. Bilkul isi format mein likh:
+Har section ke beech ek khali line rakh taaki Telegram par clean aur saaf dikhe.
+Bilkul isi exact template mein likh:
 
-📊 BTCUSD MARKET BRIEF
+⏱️ BTCUSD HOURLY UPDATE
+• Current Price (Last 1H Close): [Exact price]
+
+
+📌 STRONG VIEW
+• [Clear 1-2 line view: abhi kiska edge hai, price kahan khada hai, aur abhi kya karna samajhdaari hai]
+
 
 🕒 TIMEFRAME TRENDS
-• 1D (HTF): [Trend + crisp reason]
+• 1D: [Trend + crisp reason]
 
-• 4H (MTF): [Trend + crisp reason]
+• 4H: [Trend + crisp reason]
 
-• 1H (LTF): [Trend + crisp reason]
-
-
-🎯 IMPORTANT LEVELS
-• Resistance / Supply: [Key levels/zones]
-
-• Support / Demand: [Key levels/zones]
-
-• Key Pivot / Invalidation: [Key invalidation level(s)]
+• 1H: [Trend + crisp reason]
 
 
-🟢 BUY KAB SOCHNA HAI
-• [Exact zone + confirmation like sweep/reclaim/close + target zone]
+🟢 BUY SETUP (Kahan, Kab, TG, SL)
+• Entry Zone / Trigger: [Exact price zone + condition jaise sweep/reclaim/1H close]
+• Target (TG): [Exact target price(s)]
+• Stop-Loss (SL): [Exact SL / invalidation level]
 
 
-🔴 SELL KAB SOCHNA HAI
-• [Exact zone + confirmation like sweep/rejection/breakdown + target zone]"""
+🔴 SELL SETUP (Kahan, Kab, TG, SL)
+• Entry Zone / Trigger: [Exact price zone + condition jaise sweep/rejection/breakdown]
+• Target (TG): [Exact target price(s)]
+• Stop-Loss (SL): [Exact SL / invalidation level]
+
+
+⚖️ WORTH IT OR NOT WORTH IT
+• Verdict: [WORTH IT ya NOT WORTH IT] — [1-2 line exact reason: price key level ke paas crisp setup de raha hai ya mid-range / choppy / low-RR trap mein hai]"""
 
 
 def analyze_with_gemini(d1_data, h4_data, h1_data):

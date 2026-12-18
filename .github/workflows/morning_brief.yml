@@ -1,9 +1,17 @@
-name: Hourly BTCUSD Telegram Bot
+name: BTCUSD Session & Pre Brief Bot
 
 on:
   schedule:
-    - cron: "0 * * * *"
+    - cron: "0 4 * * *"     # 9:30 AM IST - Pre-session previous day report
+    - cron: "0 8 * * *"     # 1:30 PM IST - Session brief
+    - cron: "30 13 * * *"   # 7:00 PM IST - Session brief
+    - cron: "30 18 * * *"   # 12:00 AM IST - Session brief
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "pre or session"
+        required: false
+        default: "session"
 
 jobs:
   run-bot:
@@ -18,4 +26,5 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BOT_MODE: ${{ github.event.inputs.mode || (github.event.schedule == '0 4 * * *' && 'pre' || 'session') }}
         run: python bot.py
